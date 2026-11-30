@@ -34,7 +34,8 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
 - **Vlastné ID** (`OwnId`, `OwnIdStore`): odkaz SELF v hlavičke nemá každá šablóna. ID sa počas session nemení → zistí
   sa **raz pri prihlásení** a drží šifrovane so session (`SessionStore`, koniec cookies ho zmaže): prihlásenie cez ID =
   napísané ID; nickom = SELF, inak people (/id/27/) podľa nicku (+1 požiadavka len pri prihlásení, jediný zhodný riadok).
-  SELF na stránke má vždy prednosť a uložené ID obnoví. Nick sa neukladá. Session spred tejto zmeny bez SELF ID nemá,
+  SELF na stránke má vždy prednosť a uložené ID obnoví. Nick sa neukladá. Ťuknutie na „K N“ (K_wallet) v hornej lište
+  otvorí tvoj node `/id/<vlastné ID>/` v appke („domov“); bez známeho ID je to len text. Session spred tejto zmeny bez SELF ID nemá,
   kým sa neprihlási znova (pošta si ho domyslí zo správ, úprava z „conf“).
 - `/id/19/` obsahuje aj blok „Last 10 user submissions children“ (`div.user_sub_child`): avatar
   autora odpovede, odkaz na **tvoj** príspevok (nie na odpoveď) a úryvok textu. Počítadlá pred `<br>`:
