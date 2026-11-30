@@ -121,6 +121,7 @@
     <string name="mail_rejected">Kyberia správu neprijala: %1$s</string>
     <string name="mail_unconfirmed">Kyberia chybu nehlásila, ale ani po obnovení pošty odoslanú správu nevidím. Môže prísť s oneskorením – pozri poštu na webe, kým ju pošleš znova.</string>
     <string name="mail_network">Spojenie zlyhalo – správa možno odišla. Obnov poštu a pozri sa, kým ju pošleš znova.</string>
+    <string name="k_wallet_home">K %1$d – otvoriť tvoj node</string>
     <string name="k_mode_mine">Tvoje K</string>
     <string name="k_mode_hours">Za %1$d h</string>
     <string name="k_mode_top">Top K</string>

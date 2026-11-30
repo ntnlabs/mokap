@@ -31,6 +31,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,6 +51,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,6 +205,8 @@ fun HomeScreen(
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val changed = overview.state.changed
     val kWallet = overview.state.user?.kWallet
+    // Vlastné ID (SELF alebo zistené pri prihlásení) – ťuknutie na K otvorí tvoj node.
+    val ownId = overview.state.user?.userId
     val tagline = overview.state.user?.tagline
     val friendsOnline = overview.state.friends.size
     val openNode: (Long) -> Unit = { nodeStack += it }
@@ -280,7 +285,17 @@ fun HomeScreen(
                 },
                 actions = {
                     if (kWallet != null) {
-                        Text("K $kWallet", color = MaterialTheme.colorScheme.primary)
+                        if (ownId != null) {
+                            val homeLabel = stringResource(R.string.k_wallet_home, kWallet)
+                            TextButton(
+                                onClick = { openNode(ownId) },
+                                modifier = Modifier.semantics { contentDescription = homeLabel },
+                            ) {
+                                Text("K $kWallet", color = MaterialTheme.colorScheme.primary)
+                            }
+                        } else {
+                            Text("K $kWallet", color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     IconButton(onClick = { settingsOpen = true }) {
                         Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
