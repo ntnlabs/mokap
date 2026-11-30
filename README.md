@@ -67,7 +67,7 @@ nicky, súkromná pošta ani neverejný obsah z kyberie – ani na screenshotoch
 
 ## Build
 
-Požiadavky: JDK 17+, Android SDK (compileSdk 37).
+Požiadavky: JDK 17+, Android SDK (compileSdk 37.1).
 
 ```sh
 ./gradlew assembleDebug          # debug APK -> app/build/outputs/apk/debug/
