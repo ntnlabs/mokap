@@ -35,7 +35,12 @@ fun javaString(value: String): String = "\"" + value.replace("\\", "\\\\").repla
 
 android {
     namespace = "sk.ntnlabs.kyberia"
-    compileSdk = 37
+    // Compose 1.13+ (BOM 2026.11) vyžaduje kompiláciu proti 37.1; targetSdk sa tým nemení.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     // NDK treba len na orezanie AndroidX .so a symboly pre Play (debugSymbolLevel). Verziu, ktorú AGP čaká,
     // runner nemá – job apk dá cestu a verziu predinštalovaného NDK (MOKAP_NDK_PATH/VERSION; AGP chce, aby sedeli).
     // Na orezanie a symboly je verzia jedno. Bez nich AGP len varuje.
