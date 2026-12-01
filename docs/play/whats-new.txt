@@ -1,9 +1,9 @@
 <sk>
-Beta verzia, dvanásty push na Google Play Developer Konzole
+Beta verzia, trinásty push na Google Play Developer Konzole
 Codename: Capable Capybara
 
-• Úprava vlastných príspevkov aj odpovedí v diskusii funguje každému
-• Odoslaná pošta sa správne potvrdí a odpoveď na vlastnú správu ide adresátovi
-• Appka si pri prihlásení zistí, kto si, a spozná tvoje príspevky aj poštu – po aktualizácii sa raz odhlás a znova prihlás
-• Diagnostiku v Pokročilých nastaveniach ide označiť a tlačidlom celú skopírovať
+• Ťuknutie na počet K v hornej lište otvorí tvoj node
+• Notifikácie z dvoch fór či príspevkov sa už navzájom neprepíšu
+• K a pošta nezazvonia dvakrát, keď sa obnovenie v appke stretne s kontrolou na pozadí
+• Opravy stability a bezpečnosti
 </sk>
