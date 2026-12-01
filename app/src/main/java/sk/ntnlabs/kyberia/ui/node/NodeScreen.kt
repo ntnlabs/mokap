@@ -607,6 +607,9 @@ private fun TopicContent(page: NodePage, onLink: (String) -> Unit, externalImage
     Box {
         Box(
             Modifier
+                // Orezanie musí byť PRED layout: orezáva na výšku, ktorú layout nahlási (zbalenú). Za ním by orezávalo
+                // na celý obsah a text by pretekal cez „Zobraziť celý úvod“ a tlačidlá pod ním.
+                .clipToBounds()
                 .layout { measurable, constraints ->
                     // Celý obsah sa zmeria vždy; zbalený ukáže len prvých COLLAPSED_HEIGHT dp.
                     val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
@@ -614,8 +617,7 @@ private fun TopicContent(page: NodePage, onLink: (String) -> Unit, externalImage
                     if (tall != tooTall) tooTall = tall
                     val height = if (collapsed) minOf(placeable.height, COLLAPSED_HEIGHT.dp.roundToPx()) else placeable.height
                     layout(placeable.width, height) { placeable.place(0, 0) }
-                }
-                .clipToBounds(),
+                },
         ) {
             ContentView(page.content, onLink, externalImages)
         }
