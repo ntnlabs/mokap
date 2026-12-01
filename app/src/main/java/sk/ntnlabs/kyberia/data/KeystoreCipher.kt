@@ -24,9 +24,10 @@ class KeystoreCipher(private val alias: String) {
         return cipher.doFinal(data, IV_SIZE, data.size - IV_SIZE)
     }
 
-    private fun key(): SecretKey {
+    /** Pod zámkom: dve súbežné prvé zápisy by kľúč vyrobili dvakrát a druhý by prvý prepísal (strata session). */
+    private fun key(): SecretKey = synchronized(LOCK) {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(alias, null) as? SecretKey)?.let { return@synchronized it }
         val spec = KeyGenParameterSpec.Builder(
             alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
@@ -35,12 +36,14 @@ class KeystoreCipher(private val alias: String) {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .build()
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
             .apply { init(spec) }
             .generateKey()
     }
 
     private companion object {
+        /** Spoločný pre všetky inštancie – Keystore je jeden pre celú appku. */
+        val LOCK = Any()
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_SIZE = 12

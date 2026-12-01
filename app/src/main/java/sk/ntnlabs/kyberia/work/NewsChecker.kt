@@ -25,8 +25,8 @@ import sk.ntnlabs.kyberia.notify.Notifier
 import sk.ntnlabs.kyberia.parse.MailCheck
 
 /**
- * Jedna kontrola kyberie a notifikácie o novinkách. Mutex zabráni súbehu,
- * ak by sa kontrola spustila dvakrát naraz.
+ * Jedna kontrola kyberie a notifikácie o novinkách. Mutex zabráni súbehu – kontroly v pozadí, strážcu aj obnovenia
+ * v appke: inak by staršia stránka mohla prepísať novšiu a K či pošta by zazvonili dvakrát.
  */
 class NewsChecker(
     private val context: Context,
@@ -100,11 +100,11 @@ class NewsChecker(
     }
 
     /** /id/19/ pre obnovenie v appke – s dobiehaním a notifikáciami K ako kontrola v pozadí (záložka K nemá bodku). */
-    suspend fun loadForApp(): BookmarksPage {
+    suspend fun loadForApp(): BookmarksPage = mutex.withLock {
         val now = System.currentTimeMillis()
         val page = loadPage(quiet = settings.current.isQuiet(LocalTime.now().hour))
         processK(page, now)
-        return page
+        page
     }
 
     /**
@@ -127,15 +127,14 @@ class NewsChecker(
         if (current.notifyK && gains.isNotEmpty()) Notifier.k(context, gains)
     }
 
-    /** Chyba pošty nepokazí zvyšok kontroly; o session rozhoduje len stránka s loginom. */
     /**
      * Pošta pri obnovení otvorenej appky – jedna malá požiadavka (pár bajtov), ak o poštu používateľ stojí. Hlavne aby
      * notifikácia zmizla hneď, keď si poštu prečítal na webe, a nie až pri ďalšej kontrole v pozadí. V tichom režime
      * nič nové nehlási, len opraví alebo zruší to, čo visí.
      */
-    suspend fun syncMail() {
+    suspend fun syncMail(): Unit = mutex.withLock {
         val current = settings.current
-        if (!current.notifyMail || !auth.loggedIn.value) return
+        if (!current.notifyMail || !auth.loggedIn.value) return@withLock
         checkMail(notifyNew = !current.isQuiet(LocalTime.now().hour))
     }
 

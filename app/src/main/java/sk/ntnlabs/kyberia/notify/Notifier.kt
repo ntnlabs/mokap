@@ -44,10 +44,13 @@ object Notifier {
     private const val ID_REPLIES = 3
     private const val ID_FRIENDS = 4
     private const val ID_MAIL = 5
-    private const val ID_REPLY_BASE = 10_000
-    private const val ID_BOOKMARK_BASE = 20_000
-    private const val ID_K_BASE = 30_000
-    private const val ID_RANGE = 10_000
+    // Notifikácia na node má ID = základ + číslo nodu: dva nody si ju nikdy neprepíšu (čísla nodov sú pod 10⁸).
+    private const val ID_RANGE = 100_000_000
+    private const val ID_REPLY_BASE = 100_000_000
+    private const val ID_BOOKMARK_BASE = 200_000_000
+    private const val ID_K_BASE = 300_000_000
+    /** Staršie verzie mali na node len posledné 4 číslice (10 000 – 39 999) – tie sa po aktualizácii zrušia. */
+    private val LEGACY_IDS = 10_000 until 40_000
     /** Príspevok, pod ktorým odpoveď v notifikácii je – súhrn podľa toho vie, či otvoriť rovno node. */
     private const val EXTRA_NODE_ID = "sk.ntnlabs.kyberia.NODE_ID"
     /** Komu patrí notifikácia „priateľ online“ – aby zmizla, keď všetci z nej odídu. */
@@ -77,6 +80,13 @@ object Notifier {
                     .build(),
             ),
         )
+        // Po aktualizácii: notifikácie so starými ID by ostali visieť vedľa nových.
+        runCatching {
+            val manager = NotificationManagerCompat.from(context)
+            context.getSystemService(NotificationManager::class.java).activeNotifications
+                .filter { it.id in LEGACY_IDS }
+                .forEach { manager.cancel(it.id) }
+        }
     }
 
     fun replies(context: Context, replies: List<Reply>) {
