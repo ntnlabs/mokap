@@ -3,8 +3,10 @@ name: Android CI
 # Push / PR: len kontroly (gitleaks, lint, unit testy) – žiadne APK.
 # APK a AAB sa vyrábajú iba na požiadanie: Actions → Android CI → Run workflow,
 # alebo push tagu apk-* (napr. apk-2026-10-17) – tak sa dá buildnúť aj z inej vetvy než main.
-# Podpísaný release (AAB pre Google Play) len keď sú v repe secrets MOKAP_KEYSTORE_BASE64,
-# MOKAP_KEYSTORE_PASSWORD, MOKAP_KEY_ALIAS, MOKAP_KEY_PASSWORD (upload key, nikdy nie v gite).
+# Podpísaný release (AAB pre Google Play) len z kódu v main (Run workflow na main, tag na commite z main) a keď sú
+# v repe secrets MOKAP_KEYSTORE_BASE64, MOKAP_KEYSTORE_PASSWORD, MOKAP_KEY_ALIAS, MOKAP_KEY_PASSWORD (upload key,
+# nikdy nie v gite). Iná vetva dostane len nepodpísané APK – jej kód sa ku kľúču nedostane.
+# Actions sú pripnuté na commit (tag sa dá presunúť na iný kód); Dependabot hash aj komentár aktualizuje.
 on:
   push:
     branches: ["**"]
@@ -24,15 +26,19 @@ jobs:
     name: Secrets scan (gitleaks)
     runs-on: ubuntu-latest
     env:
+      # Pri zmene verzie aj sha256 – z gitleaks_<verzia>_checksums.txt danej verzie (riadok linux_x64).
       GITLEAKS_VERSION: 8.28.0
+      GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Install gitleaks
         run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP" gitleaks
+          ARCHIVE="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$ARCHIVE" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP" gitleaks
       - name: Scan full git history
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --verbose .
@@ -41,7 +47,7 @@ jobs:
     name: Lint a unit testy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Wrapper jar sa spúšťa ako prvý kód buildu – musí sedieť s oficiálnym checksumom od Gradle.
       - name: Overenie gradle-wrapper.jar
         run: |
@@ -50,7 +56,7 @@ jobs:
           echo "Gradle ${version}, očakávaný sha256 ${expected}"
           echo "${expected}  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
       # Cache cez setup-java (open source actions/cache) namiesto gradle/actions – od v6 má proprietárne cachovanie.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -61,7 +67,7 @@ jobs:
         run: ./gradlew lintDebug testDebugUnitTest
       - name: Upload reports
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
           path: app/build/reports/
@@ -73,14 +79,28 @@ jobs:
     needs: [secrets-scan, checks]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Kľúč dostane len kód z main: Run workflow na main, alebo tag na commite, ktorý je v main.
+      # Gradle skripty z inej vetvy by inak bežali so secrets v prostredí.
+      - name: Smie sa podpisovať?
+        id: sign
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ] || { [ "$GITHUB_REF_TYPE" = tag ] && git merge-base --is-ancestor "$GITHUB_SHA" origin/main; }; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Build z ${GITHUB_REF} mimo main – release nebude podpísaný a AAB sa nenahrá."
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
       # Upload keystore len do dočasného adresára runnera; bez secrets ostane release nepodpísaný.
       - name: Upload keystore zo secrets
+        if: steps.sign.outputs.allowed == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.MOKAP_KEYSTORE_BASE64 }}
         run: |
@@ -108,9 +128,10 @@ jobs:
         # Tretia časť verzie (0.7.0112) = číslo behu tohto workflowu.
         env:
           MOKAP_BUILD_NUMBER: ${{ github.run_number }}
-          MOKAP_KEYSTORE_PASSWORD: ${{ secrets.MOKAP_KEYSTORE_PASSWORD }}
-          MOKAP_KEY_ALIAS: ${{ secrets.MOKAP_KEY_ALIAS }}
-          MOKAP_KEY_PASSWORD: ${{ secrets.MOKAP_KEY_PASSWORD }}
+          # Heslá len pri podpisovaní (kód z main); inak prázdne – build ich ani nevidí.
+          MOKAP_KEYSTORE_PASSWORD: ${{ steps.sign.outputs.allowed == 'true' && secrets.MOKAP_KEYSTORE_PASSWORD || '' }}
+          MOKAP_KEY_ALIAS: ${{ steps.sign.outputs.allowed == 'true' && secrets.MOKAP_KEY_ALIAS || '' }}
+          MOKAP_KEY_PASSWORD: ${{ steps.sign.outputs.allowed == 'true' && secrets.MOKAP_KEY_PASSWORD || '' }}
         run: ./gradlew assembleDebug assembleRelease bundleRelease
       - name: Zmazať keystore
         if: always()
@@ -125,7 +146,7 @@ jobs:
           REPORT=$(find app/build -name 'manifest-merger-release-report.txt' | head -n1)
           if [ -n "$REPORT" ]; then grep -A2 -E '^uses-permission' "$REPORT"; else echo "report nenájdený"; fi
       - name: Upload debug APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mokap-debug-apk
           path: app/build/outputs/apk/debug/*.apk
@@ -154,14 +175,14 @@ jobs:
           keytool -printcert -jarfile "$AAB" | grep -E "SHA256:"
       - name: Upload release AAB (Google Play)
         if: env.MOKAP_KEYSTORE_FILE != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mokap-release-aab
           path: app/build/outputs/bundle/release/*.aab
           retention-days: 14
       - name: Upload reports
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
           path: app/build/reports/

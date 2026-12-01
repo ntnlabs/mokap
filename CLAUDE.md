@@ -251,7 +251,10 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
 - Téma „Tlmená“ = tmavá s nízkym jasom textu, farieb aj avatarov (`LocalDimImages`).
 - CI: `.github/workflows/android.yml` – na push/PR len gitleaks, lint a unit testy.
   Gradle cache cez `setup-java` (`cache: gradle`); `gradle/actions` nepoužívať – od v6 má proprietárne
-  cachovanie. `gradle-wrapper.jar` sa v CI overuje proti oficiálnemu sha256 od Gradle.
+  cachovanie. `gradle-wrapper.jar` sa v CI overuje proti oficiálnemu sha256 od Gradle, gitleaks proti sha256 v workflowe
+  (`GITLEAKS_SHA256` – pri zmene verzie z jej `checksums.txt`). Actions sú pripnuté na commit s verziou v komentári
+  (tag sa dá presunúť); Dependabot (github-actions) ich aktualizuje. Job `apk` podpisuje **len kód z `main`** (Run workflow
+  na `main`, tag `apk-*` na commite z `main`); iná vetva dostane nepodpísané APK a secrets nevidí.
 - Hotové kolo zmien sa hneď zlučuje do `main` cez PR (merge commit, po zelenom CI); dlhé vetvy nedržíme.
 - PR, commity a dokumenty v repe opisujú kód a appku – nič o používateľovi osobne (jeho postupy, čo urobil či nie).
 - Spätná väzba: GitHub issues so šablónami Chyba/Nápad (`.github/ISSUE_TEMPLATE`, prázdne issue vypnuté – obe
