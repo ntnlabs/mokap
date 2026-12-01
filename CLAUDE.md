@@ -27,6 +27,10 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
 ## Štruktúra kyberie
 - Všetko je node s URL `/id/<ID>/`. Pevné: 19 = bookmarky, 24 = pošta, 8340566 = top K za ~48 h.
 - Akcie sa posielajú ako POST `event=<názov>` + skrytý `anticsrf` token z tej istej stránky.
+- **Text od používateľov nie je ovládanie stránky** (`UserContent`): odkaz „conf“, SELF, tlačidlo logout ani formulár
+  (K, odpoveď, úprava) sa neberú z témy nodu (`#topic`), tiel odpovedí (`.node_body`), pošty (`div.message`) ani Top K
+  (`div.item`); SELF ani zo zoznamov s cudzími názvami (last, odpovede, priatelia, people, K). V príspevku ich môže
+  napísať hocikto.
 - Prihlásená stránka má vždy tlačidlo `event=logout`; hlavička obsahuje odkaz SELF (vlastné ID).
 - Prihlásenie: odhlásený `/id/19/` vráti „nemáš práva“ s čistým formulárom (multipart POST,
   `login`, `password`, rádio `login_type` = `name`|`id`, `event=login`). Hlavná stránka sa na login
@@ -174,7 +178,11 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   úryvok; `ReplyFocusFinder` – zhoda začiatku úryvku od autora, inak jeho prvá nová odpoveď; hľadá sa až v čerstvo
   stiahnutom node). Súhrn odpovedí, ktoré sú všetky pod jedným príspevkom, otvorí rovno ten node (príspevok v extras
   každej notifikácie); pod viacerými záložku Odpovede.
-- Kontrolu robí `NewsChecker` (mutex), volá ho `CheckWorker` a strážca session (`SessionGuardReceiver`).
+- Kontrolu robí `NewsChecker` (mutex), volá ho `CheckWorker` a strážca session (`SessionGuardReceiver`). Pod tým
+  istým mutexom je aj obnovenie /id/19/ v appke (`loadForApp`) a pošta (`syncMail`) – súbeh by staršou stránkou
+  prepísal novšiu a K či pošta by zazvonili dvakrát. Strážca je broadcast (`goAsync`, limit Androidu ~60 s): ukončí ho
+  najneskôr po 45 s, kontrola dobehne, ak ju Android nechá (expedited WorkManager nie – pod Androidom 12 by chcel
+  foreground službu s notifikáciou a oprávnením).
 - **Kyberia odhlási pri načítaní stránky, ak od predošlého ubehli > 2 h** (`LOGOUT_IDLE_SEC = 7200`,
   `$_SESSION['last_request']` v zdrojákoch Kyberia-bloodline; AJAX pošty sa nepočíta). Android kontroly
   v Doze/standby odkladá aj na hodiny → **strážca session**: jeden budík `setAndAllowWhileIdle` na
@@ -218,6 +226,8 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   inak obyčajný GET (+1 len pri chybe) a K z medzery sa stratia. „Tvoje K“ potom ukáže blok za celý výpadok
   (`BookmarksPage.myKHours`, „Od poslednej kontroly – za posledných N h“). V tichom režime sa K nespracúvajú vôbec.
   Prepínač „K na moje príspevky“ (predvolene zapnutý); vypnutý = bez dobiehania.
+- ID notifikácie na node = základ typu + celé číslo nodu (`Notifier`, rozsah 10⁸) – dva nody si notifikáciu
+  neprepíšu; staré ID (posledné 4 číslice) sa pri štarte zrušia.
 - Notifikácie ukazujú stav, nie prírastok: fórum celkový počet nových (ako „N NEW Child“), prečítané fórum svoju
   notifikáciu zruší, pošta pri čiastočnom prečítaní potichu opraví číslo; po prihlásení zmizne stará „Odhlásilo ťa“.
   Odpovede zmiznú po otvorení záložky Odpovede, „priateľ online“, keď z nej nikto nie je online (ID v extras

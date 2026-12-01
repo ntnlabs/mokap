@@ -51,10 +51,12 @@ object NodeActionsParser {
      * Šablóna „conf“ z odkazu „conf“ (`/id/N/<šablóna>`) – pri názve nodu aj v hlavičke každej odpovede. Kyberia ho
      * ukáže len tomu, kto smie príspevok upravovať – jeho prítomnosť je teda právo na úpravu. Šablóna sa líši podľa
      * nastavení používateľa, preto nie natvrdo. [scope] = stránka alebo hlavička odpovede. Null = odkaz nie je.
+     * Odkaz v texte príspevku ([UserContent]) sa nepočíta – „conf“ tam môže napísať hocikto.
      */
     fun confTemplate(scope: Element, nodeId: Long): Long? {
         val path = Regex("""/id/$nodeId/(\d+)""")
         return scope.select("a[href]")
+            .filterNot(UserContent::written)
             .firstOrNull { it.text().trim().equals("conf", ignoreCase = true) && path.containsMatchIn(it.attr("href")) }
             ?.let { path.find(it.attr("href"))?.groupValues?.get(1)?.toLongOrNull() }
     }

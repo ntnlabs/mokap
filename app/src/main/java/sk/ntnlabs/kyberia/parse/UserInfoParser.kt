@@ -16,9 +16,10 @@ object UserInfoParser {
     private val NODE_ID = Regex("""/id/(\d+)""")
 
     fun parse(document: Document): UserInfo {
+        // Len v hlavičke: nie v príspevkoch, pošte ani zoznamoch (title = cudzí názov nodu, napr. kde je priateľ).
         val self = document.select("a[href]").firstOrNull {
-            it.attr("name").startsWith("SELF", ignoreCase = true) ||
-                it.attr("title").startsWith("SELF", ignoreCase = true)
+            (it.attr("name").startsWith("SELF", ignoreCase = true) || it.attr("title").startsWith("SELF", ignoreCase = true)) &&
+                !UserContent.foreign(it)
         }
         val userId = self?.attr("href")?.let { NODE_ID.find(it)?.groupValues?.get(1)?.toLongOrNull() }
         val kWallet = document.selectFirst("table.module_k_wallet")

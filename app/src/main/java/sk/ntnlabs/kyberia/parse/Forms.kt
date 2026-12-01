@@ -41,8 +41,9 @@ object Forms {
     fun anticsrf(document: Document): String? =
         document.select("input[name=anticsrf]").firstNotNullOfOrNull { it.attr("value").ifEmpty { null } }
 
+    /** Formulár stránky – nie formulár vložený do príspevku či správy ([UserContent]). */
     fun find(document: Document, predicate: (FormElement) -> Boolean): FormElement? =
-        document.select("form").filterIsInstance<FormElement>().firstOrNull(predicate)
+        document.select("form").filterIsInstance<FormElement>().filterNot(UserContent::written).firstOrNull(predicate)
 
     fun action(form: FormElement, document: Document): String =
         form.absUrl("action").ifEmpty { document.location() }
@@ -57,12 +58,28 @@ object Forms {
     }
 }
 
+/**
+ * Časti stránky, ktoré nie sú ovládanie kyberie: text od používateľov (téma nodu, telá odpovedí, správy v pošte, Top K)
+ * a zoznamy s cudzími nickmi a názvami nodov (last, odpovede, priatelia, people, K). Odkaz „conf“, SELF, tlačidlo logout
+ * či formulár odtiaľ appka nikdy neberie – v príspevku ich môže ktokoľvek napísať.
+ */
+object UserContent {
+    private const val WRITTEN = "#topic, .node_body, div.message, div.item"
+    private const val LISTS = "div.last, div.user_sub_child, div.active_friend, div.user-list, div.module_your_k_nodes"
+
+    /** Vnútri textu, ktorý napísal používateľ. */
+    fun written(element: Element): Boolean = element.parents().any { it.`is`(WRITTEN) }
+
+    /** Vnútri textu od používateľa alebo zoznamu s cudzími názvami. */
+    fun foreign(element: Element): Boolean = element.parents().any { it.`is`(WRITTEN) || it.`is`(LISTS) }
+}
+
 enum class PageKind { LOGGED_IN, LOGGED_OUT, UNKNOWN }
 
 object Session {
-    /** Prihlásená stránka má vždy tlačidlo `event=logout`. */
+    /** Prihlásená stránka má vždy tlačidlo `event=logout` – mimo textu od používateľov. */
     fun isLoggedIn(document: Document): Boolean =
-        document.selectFirst("[name=event][value=logout]") != null
+        document.select("[name=event][value=logout]").any { !UserContent.written(it) }
 
     /**
      * Za odhláseného považujeme len stránku s prihlasovacím formulárom. Chybová stránka,
