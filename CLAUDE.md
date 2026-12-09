@@ -15,7 +15,11 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   v telefóne so súhlasom používateľa, appka nie.
 - Požiadavky a cookies idú výhradne na `https://kyberia.sk` (`UrlPolicy`, `KyberiaCookieJar`).
   Jediná výnimka – rozhodnutie používateľa: nastavenie „Obrázky a videá z iných stránok“ (predvolene **vypnuté**)
-  načíta cudzie obrázky a náhľady YouTube v príspevkoch cez `ExternalHttp` – samostatný klient bez cookies, len https.
+  načíta cudzie obrázky a náhľady YouTube v príspevkoch cez `ExternalHttp` – samostatný klient bez cookies, len https
+  a len verejné adresy (`PublicAddress`: nie lokálna sieť, loopback, link-local, CGNAT, ULA, 0.0.0.0/8, multicast,
+  rezervované rozsahy ani ich IPv4-mapped IPv6 tvar – odkaz v príspevku nesmie z telefónu urobiť sondu do domácej siete).
+  Meno s čo i len jednou súkromnou adresou sa odmietne celé; pripojenie použije overené adresy (bez nového lookupu –
+  ani DNS rebinding). IP priamo v odkaze a presmerovania kontroluje klient sám, krok po kroku.
   Certificate pinning zámerne nie (kyberia mení certifikáty mimo nás – pin by appku zabil všetkým);
   cleartext aj používateľské CA sú pri targetSdk 36 vypnuté predvolene, network security config netreba.
   Zlyhanie Keystore (`SessionStore`) = stratená session a nové prihlásenie, nikdy pád ani nešifrované uloženie.
@@ -202,6 +206,8 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
 - **Žiadny pravidelný keepalive** a žiadne zbytočné požiadavky – kyberia má obmedzený hosting; pri každej
   novej funkcii zvažuj záťaž servera (1000 používateľov × interval). Strážca session je výnimka len
   pre prípad, keď by inak prišlo odhlásenie.
+- Odpovede kyberie majú strop (`LimitedInputStream`): stránka 6 MB, AJAX pošty 64 kB. Nad ním `PageTooLargeException`
+  (chyba ako výpadok, nie pád na pamäť; node sa dá otvoriť na webe).
 - Session sa zahodí **len** pri `PageKind.LOGGED_OUT` (prihlasovací formulár na stránke);
   `UNKNOWN` stránka je dočasná chyba. Výsledky kontrol ide do `DiagnosticsStore` (bez osobných údajov).
   `LogoutDetail`: odhlásenie pri nečinnosti kyberia robí presmerovaním na `/` (`logout.inc`), zmiznutá session
