@@ -52,10 +52,18 @@ object ExternalHttp {
         }
     }
 
+    /**
+     * Meno s čo i len jednou súkromnou adresou sa odmietne celé (nie len vyfiltruje). Pripojenie potom použije práve
+     * tieto overené adresy – nový lookup nie je, takže ani DNS rebinding.
+     */
     private object PublicDns : Dns {
-        override fun lookup(hostname: String): List<InetAddress> =
-            Dns.SYSTEM.lookup(hostname).filter(PublicAddress::isPublic)
-                .ifEmpty { throw UnknownHostException("Cudzí obrázok: $hostname nemá verejnú adresu") }
+        override fun lookup(hostname: String): List<InetAddress> {
+            val addresses = Dns.SYSTEM.lookup(hostname)
+            if (addresses.isEmpty() || !addresses.all(PublicAddress::isPublic)) {
+                throw UnknownHostException("Cudzí obrázok: $hostname nemá len verejné adresy")
+            }
+            return addresses
+        }
     }
 }
 

@@ -16,8 +16,10 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
 - Požiadavky a cookies idú výhradne na `https://kyberia.sk` (`UrlPolicy`, `KyberiaCookieJar`).
   Jediná výnimka – rozhodnutie používateľa: nastavenie „Obrázky a videá z iných stránok“ (predvolene **vypnuté**)
   načíta cudzie obrázky a náhľady YouTube v príspevkoch cez `ExternalHttp` – samostatný klient bez cookies, len https
-  a len verejné adresy (`PublicAddress`: nie lokálna sieť, loopback, link-local, CGNAT, ULA – odkaz v príspevku nesmie
-  z telefónu urobiť sondu do domácej siete); presmerovania kontroluje sám, krok po kroku.
+  a len verejné adresy (`PublicAddress`: nie lokálna sieť, loopback, link-local, CGNAT, ULA, 0.0.0.0/8, multicast,
+  rezervované rozsahy ani ich IPv4-mapped IPv6 tvar – odkaz v príspevku nesmie z telefónu urobiť sondu do domácej siete).
+  Meno s čo i len jednou súkromnou adresou sa odmietne celé; pripojenie použije overené adresy (bez nového lookupu –
+  ani DNS rebinding). IP priamo v odkaze a presmerovania kontroluje klient sám, krok po kroku.
   Certificate pinning zámerne nie (kyberia mení certifikáty mimo nás – pin by appku zabil všetkým);
   cleartext aj používateľské CA sú pri targetSdk 36 vypnuté predvolene, network security config netreba.
   Zlyhanie Keystore (`SessionStore`) = stratená session a nové prihlásenie, nikdy pád ani nešifrované uloženie.
