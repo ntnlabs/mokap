@@ -51,7 +51,7 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   posledná návšteva /id/19/ má pred odkazom ešte `<a class=most_important>NEW</a>` (/id/3579407/) – nie je to príspevok.
 - Blok „Last“ (`div.last`) = 10 najnovších príspevkov na celej kyberii: avatar s `title="nick | čas - dátum"`,
   odkaz na príspevok, „in“, odkaz na rodiča, čas, úryvok. Celý last je na `/id/35/`.
-- **K** (`KParser`, `KScreen`): „Tvoje K“ = blok `div.module_your_k_nodes` na /id/19/ (`get_temp_k`):
+- **K** (`MyKParser`, `TopKParser`, `KScreen`): „Tvoje K“ = blok `div.module_your_k_nodes` na /id/19/ (`get_temp_k`):
   `<span class=most_important>N k</span> <a href=/id/ID/>názov</a> Mk <br>` (za hodinu / celkovo). Interval sa posiela
   len POST-om a kyberia ho neukladá – GET /id/19/ dá vždy 1 h; appka zatiaľ len tú (iný interval = možno nastavenie neskôr).
   „Top K“ = /id/8340566/: `div.item` s `div.icon-k` (avatar, „24 k“) a `div.title` (`<a>`príspevok, „in“ `<a>`rodič,
@@ -261,6 +261,9 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   (`GITLEAKS_SHA256` – pri zmene verzie z jej `checksums.txt`). Actions sú pripnuté na commit s verziou v komentári
   (tag sa dá presunúť); Dependabot (github-actions) ich aktualizuje. Job `apk` podpisuje **len kód z `main`** (Run workflow
   na `main`, tag `apk-*` na commite z `main`); iná vetva dostane nepodpísané APK a secrets nevidí.
+- **CLAUDE.md musí sedieť s kódom**: CI (`.github/scripts/claude_md_refs.py`) overí, že každé meno z kódu v backtickoch
+  (`Trieda`, `Trieda.člen`) a každý súbor repa tu spomenutý existuje. Pri premenovaní či zmazaní uprav aj tento súbor;
+  súbory, ktoré v repe byť nesmú (secrets), sú v skripte vymenované.
 - Hotové kolo zmien sa hneď zlučuje do `main` cez PR (merge commit, po zelenom CI); dlhé vetvy nedržíme.
 - PR, commity a dokumenty v repe opisujú kód a appku – nič o používateľovi osobne (jeho postupy, čo urobil či nie).
 - Spätná väzba: GitHub issues so šablónami Chyba/Nápad (`.github/ISSUE_TEMPLATE`, prázdne issue vypnuté – obe
