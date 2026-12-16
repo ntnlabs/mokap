@@ -119,8 +119,9 @@ fun NodeScreen(
     var replyTo by rememberSaveable(nodeId) { mutableStateOf<Long?>(null) }
     var draft by rememberSaveable(nodeId) { mutableStateOf("") }
     var noHtml by rememberSaveable(nodeId) { mutableStateOf(false) }
-    // Zo zdieľania: názov príspevku (null = bežná odpoveď, „Re: …“ doplní kyberia), čo hľadať na YouTube a čím sa
-    // text naposledy predvyplnil (nový odkaz ho nahradí, kým ho nikto neupravil).
+    // Názov príspevku: null = pole skryté a „Re: …“ doplní kyberia; „Zmeniť názov“ alebo zdieľaná skladba ho ukáže.
+    // Zo zdieľania aj čo hľadať na YouTube a čím sa text naposledy predvyplnil (nový odkaz ho nahradí, kým ho nikto
+    // neupravil).
     var postTitle by rememberSaveable(nodeId) { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable(nodeId) { mutableStateOf<String?>(null) }
     var sharedPost by rememberSaveable(nodeId) { mutableStateOf<String?>(null) }
@@ -326,17 +327,15 @@ fun NodeScreen(
             },
             noHtml = noHtml,
             onNoHtml = { noHtml = it },
-            // Lambda vždy, vetvenie vnútri – @Composable lambda v `if` výraze kompilátor neodvodí.
             extra = {
-                if (postTitle != null || searchQuery != null) {
-                    SharedMusicFields(
-                        title = postTitle,
-                        onTitle = { postTitle = it },
-                        searchQuery = searchQuery,
-                        onSearch = { query -> openWeb(MusicShare.searchUrl(query)) },
-                        enabled = !state.sending,
-                    )
-                }
+                ReplyFields(
+                    title = postTitle,
+                    onTitle = { postTitle = it },
+                    shared = sharedPost != null,
+                    searchQuery = searchQuery,
+                    onSearch = { query -> openWeb(MusicShare.searchUrl(query)) },
+                    enabled = !state.sending,
+                )
             },
         )
     }
@@ -640,25 +639,32 @@ private fun TopicContent(page: NodePage, onLink: (String) -> Unit, externalImage
 }
 
 /**
- * Pri zdieľanej skladbe: názov príspevku (z predmetu zdieľania, dá sa prepísať) a pri inom ako YouTube odkaze
+ * Názov príspevku: bez neho „Re: …“ doplní kyberia, „Zmeniť názov“ ukáže pole (ako na webe pri pridávaní). Pri
+ * zdieľanej skladbe je pole hneď (názov z predmetu zdieľania, dá sa prepísať) a pri inom ako YouTube odkaze aj
  * „Nájsť na YouTube“ – otvorí vyhľadávanie v prehliadači či appke YouTube; nájdené video sa nazdieľa späť do mokapu.
  */
 @Composable
-private fun SharedMusicFields(
+private fun ReplyFields(
     title: String?,
     onTitle: (String) -> Unit,
+    shared: Boolean,
     searchQuery: String?,
     onSearch: (String) -> Unit,
     enabled: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (title != null) {
+        if (title == null) {
+            TextButton(onClick = { onTitle("") }, enabled = enabled, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                Text(stringResource(R.string.node_reply_title_change))
+            }
+        } else {
             OutlinedTextField(
                 value = title,
                 onValueChange = onTitle,
                 enabled = enabled,
                 singleLine = true,
-                label = { Text(stringResource(R.string.share_title)) },
+                label = { Text(stringResource(if (shared) R.string.share_title else R.string.node_reply_title)) },
+                placeholder = { Text(stringResource(R.string.node_reply_title_hint)) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

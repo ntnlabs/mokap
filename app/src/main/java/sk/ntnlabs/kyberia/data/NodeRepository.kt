@@ -16,10 +16,29 @@ import sk.ntnlabs.kyberia.parse.Session
  * Node na čítanie v appke – jedna požiadavka ako na webe, nič vopred. Bez „používa MOKAP“ po ňom:
  * otvorený node je skutočné „kde je“ (ručné kliknutie).
  */
-class NodeRepository(private val client: KyberiaClient) {
+class NodeRepository(private val client: KyberiaClient, private val tokens: SessionTokenStore? = null) {
 
-    /** O odhlásení rozhoduje [loggedInPage]; pri sieťovej chybe IOException. */
-    suspend fun load(id: Long): NodePage = NodeParser.parse(client.loggedInPage(KyberiaUrls.node(id)), id)
+    /**
+     * Node s [NodeListing.AMOUNT] nodmi vlákna (web ich dá 32): POST bez `event` je na kyberii obyčajné zobrazenie
+     * (`display.inc`), `listing_amount` platí len pre túto stránku a nič neukladá – stále jedna požiadavka. Token
+     * ako pri „Za N h“; bez neho, alebo keď odpoveď nie je stránka kyberie, obyčajný GET.
+     * O odhlásení rozhoduje prihlasovací formulár; pri sieťovej chybe IOException.
+     */
+    suspend fun load(id: Long): NodePage {
+        val token = tokens?.readToken()
+        val document = token?.let { withListing(id, it) } ?: client.loggedInPage(KyberiaUrls.node(id))
+        return NodeParser.parse(document, id)
+    }
+
+    private suspend fun withListing(id: Long, token: String): Document? {
+        val url = KyberiaUrls.node(id)
+        val page = client.postForm(url, NodeListing.fields(token), StandardCharsets.UTF_8, multipart = false)
+        return when (Session.classify(page.document)) {
+            PageKind.LOGGED_IN -> page.document
+            PageKind.LOGGED_OUT -> throw SessionExpiredException(LogoutDetail.of(url, page.url))
+            PageKind.UNKNOWN -> null
+        }
+    }
 
     /**
      * Pridá odpoveď do nodu [page] (alebo na jeho odpoveď [replyTo]) – POST `event=add` s tokenom z tej istej

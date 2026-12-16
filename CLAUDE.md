@@ -96,11 +96,15 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   bajtov (`ImageType`), nikdy HTML, najviac 25 MB. Vlákno do 4 úrovní (`ThreadView.MAX_DEPTH`), hlbšie ako „↳ N ďalších odpovedí“ = otvorí sa
   node tej odpovede; názvy odpovedí sa ukazujú aj automatické („Re[2]: …“, dátum) – pomáhajú v orientácii (želanie
   používateľa). Jedna požiadavka na otvorenie, po nej žiadna `Presence`
-  (ručné kliknutie = skutočné „kde je“); kyberia stránkuje odpovede (32 nodov vlákna) – staršie zatiaľ na webe.
+  (ručné kliknutie = skutočné „kde je“); kyberia stránkuje odpovede (`listing_amount`, predvolene 32 nodov vlákna) –
+  appka si pýta **64** (`NodeListing`): POST bez `event` = obyčajné zobrazenie (`display.inc`), `listing_amount` platí len
+  pre túto stránku, s `anticsrf` ako „Za N h“; bez tokenu GET. Stále jedna požiadavka. Po úspešnej akcii (odpoveď, K, úprava)
+  kyberia podľa zdrojákov presmeruje na GET, takže vrátená stránka má zrejme znova 32. Staršie zatiaľ na webe.
   `NodesViewModel` drží len nody zo zásobníka v `HomeScreen`.
 - **Odpovedanie** (`ReplyFormParser`, `NodeRepository.reply`, `Replies`): formulár `formular` s `textarea[name=node_content]`
   kyberia ukáže len s právom zápisu – inak appka odpovedať neponúkne. POST (multipart ako web) posiela **len** `anticsrf`,
-  `node_name` (prázdny – „Re: …“ doplní kyberia; názov len pri zdieľanej skladbe), `node_content`, `template_id` (4), `node_parent`, voliteľne `no_html=yes`
+  `node_name` (prázdny = „Re: …“ doplní kyberia; vlastný cez „Zmeniť názov“ v editore odpovede alebo zo zdieľanej
+  skladby – len pri pridávaní, úprava názvu nie), `node_content`, `template_id` (4), `node_parent`, voliteľne `no_html=yes`
   a `node_chosen[]` (odpoveď na odpoveď) a `event=add` – nikdy celý formulár: obsahuje aj tlačidlá K/put/delete_hardlink,
   výber bookmarkov a zaškrtávacie `node_chosen[]` pri odpovediach. Text ide ako na webe (HTML cez kyberiin `htmlparse`, nové riadky cez `nl2br`). Chyba („Chyba HTML
   syntaxe!“, prázdny obsah) je v hlavičke `center > span.most_important`. Úspech = na vrátenej stránke je nová odpoveď
