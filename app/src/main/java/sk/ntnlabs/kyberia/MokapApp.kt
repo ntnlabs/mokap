@@ -104,7 +104,7 @@ class AppContainer(context: Context) {
     val bookmarks = BookmarksRepository(client, presence, tokens = sessionStore, ownIds = sessionStore)
     val mail = MailRepository(client, ownIds = sessionStore)
     val people = PeopleRepository(client, presence)
-    val nodes = NodeRepository(client)
+    val nodes = NodeRepository(client, tokens = sessionStore)
     val topK = TopKRepository(client, presence)
     val myK = MyKRepository(client, latestPage, presence)
 

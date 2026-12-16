@@ -51,7 +51,10 @@
     <string name="node_reply_to_child">Odpoveď na %1$s: %2$s</string>
     <string name="node_reply_to_reply">Odpoveď na odpoveď</string>
     <string name="node_reply_text">Text</string>
-    <string name="node_reply_hint">Ako na webe – HTML aj nové riadky. Názov doplní kyberia.</string>
+    <string name="node_reply_hint">Ako na webe – HTML aj nové riadky.</string>
+    <string name="node_reply_title_change">Zmeniť názov</string>
+    <string name="node_reply_title">Názov (nepovinné)</string>
+    <string name="node_reply_title_hint">Prázdny = „Re: …“ doplní kyberia</string>
     <string name="node_reply_no_html">Bez HTML</string>
     <string name="node_reply_send">Odoslať</string>
     <string name="resend_title">Poslať znova?</string>
