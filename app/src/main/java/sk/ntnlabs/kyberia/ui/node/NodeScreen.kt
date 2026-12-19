@@ -254,8 +254,10 @@ fun NodeScreen(
                         openLink,
                         externalImages,
                         onOpenNode,
-                        onMore = { openWeb(KyberiaUrls.node(nodeId)) },
-                        actions,
+                        older = state.older,
+                        onOlder = { nodes.loadOlder(nodeId) },
+                        onWeb = { openWeb(KyberiaUrls.node(nodeId)) },
+                        actions = actions,
                         newReply = state.newReply ?: focusTarget,
                         onReplyShown = { if (state.newReply != null) nodes.replyShown(nodeId) else onFocusHandled() },
                     )
@@ -499,7 +501,9 @@ private fun NodeContent(
     onLink: (String) -> Unit,
     externalImages: ImageLoader?,
     onOpenNode: (Long) -> Unit,
-    onMore: () -> Unit,
+    older: OlderReplies,
+    onOlder: () -> Unit,
+    onWeb: () -> Unit,
     actions: NodeActions,
     newReply: Long?,
     onReplyShown: () -> Unit,
@@ -535,10 +539,20 @@ private fun NodeContent(
             }
             HorizontalDivider()
         }
-        // Kyberia odpovede stránkuje; ďalšie zatiaľ na webe.
-        if ((page.childrenTotal ?: 0) > page.children.count { it.depth == 0 }) {
+        // Kyberia odpovede stránkuje (32 aj s vnorenými) – staršie na ťuknutie, jedna stránka za druhou.
+        if (older.more) {
+            item(key = "older") {
+                TextButton(onClick = onOlder, enabled = !older.loading, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    if (older.loading) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(if (older.failed) R.string.node_older_retry else R.string.node_older))
+                    }
+                }
+            }
+        } else if (older.webOnly) {
             item(key = "more") {
-                TextButton(onClick = onMore, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                TextButton(onClick = onWeb, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                     Text(stringResource(R.string.node_more_on_web))
                 }
             }

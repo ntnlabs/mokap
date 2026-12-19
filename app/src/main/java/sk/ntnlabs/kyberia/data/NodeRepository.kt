@@ -1,5 +1,6 @@
 package sk.ntnlabs.kyberia.data
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import sk.ntnlabs.kyberia.KyberiaUrls
 import org.jsoup.nodes.Document
@@ -19,20 +20,29 @@ import sk.ntnlabs.kyberia.parse.Session
 class NodeRepository(private val client: KyberiaClient, private val tokens: SessionTokenStore? = null) {
 
     /**
-     * Node s [NodeListing.AMOUNT] nodmi vlákna (web ich dá 32): POST bez `event` je na kyberii obyčajné zobrazenie
-     * (`display.inc`), `listing_amount` platí len pre túto stránku a nič neukladá – stále jedna požiadavka. Token
-     * ako pri „Za N h“; bez neho, alebo keď odpoveď nie je stránka kyberie, obyčajný GET.
+     * Prvá stránka nodu – [NodeListing.AMOUNT] odpovedí vlákna napevno (POST bez `event` = obyčajné zobrazenie, aby
+     * ďalšie stránky sadli). Bez tokenu, alebo keď odpoveď nie je stránka kyberie, obyčajný GET.
      * O odhlásení rozhoduje prihlasovací formulár; pri sieťovej chybe IOException.
      */
     suspend fun load(id: Long): NodePage {
         val token = tokens?.readToken()
-        val document = token?.let { withListing(id, it) } ?: client.loggedInPage(KyberiaUrls.node(id))
+        val document = token?.let { listing(id, it, offset = 0) } ?: client.loggedInPage(KyberiaUrls.node(id))
         return NodeParser.parse(document, id)
     }
 
-    private suspend fun withListing(id: Long, token: String): Document? {
+    /**
+     * Staršie odpovede nodu od [offset] (koľko odpovedí vlákna appka už má) – len na ťuknutie, jedna požiadavka.
+     * Null = bez tokenu session sa stránkovať nedá (ostáva web).
+     */
+    suspend fun older(id: Long, offset: Int): NodePage? {
+        val token = tokens?.readToken() ?: return null
+        val document = listing(id, token, offset) ?: throw IOException("Neočakávaná stránka")
+        return NodeParser.parse(document, id)
+    }
+
+    private suspend fun listing(id: Long, token: String, offset: Int): Document? {
         val url = KyberiaUrls.node(id)
-        val page = client.postForm(url, NodeListing.fields(token), StandardCharsets.UTF_8, multipart = false)
+        val page = client.postForm(url, NodeListing.fields(token, offset), StandardCharsets.UTF_8, multipart = false)
         return when (Session.classify(page.document)) {
             PageKind.LOGGED_IN -> page.document
             PageKind.LOGGED_OUT -> throw SessionExpiredException(LogoutDetail.of(url, page.url))

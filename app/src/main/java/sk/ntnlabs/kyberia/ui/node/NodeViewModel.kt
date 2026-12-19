@@ -16,6 +16,7 @@ import sk.ntnlabs.kyberia.data.DiagnosticsStore
 import sk.ntnlabs.kyberia.data.EditResult
 import sk.ntnlabs.kyberia.data.KResult
 import sk.ntnlabs.kyberia.data.LatestPage
+import sk.ntnlabs.kyberia.data.NodeListing
 import sk.ntnlabs.kyberia.data.NodeRepository
 import sk.ntnlabs.kyberia.data.ReplyResult
 import sk.ntnlabs.kyberia.data.SessionExpiredException
@@ -38,7 +39,29 @@ data class NodeUiState(
     val edit: EditUiState? = null,
     /** Krátka správa po akcii pre snackbar; obrazovka ju potvrdí ([NodesViewModel.noticeHandled]). */
     val notice: NodeNotice? = null,
+    /** Staršie odpovede (ďalšie stránky vlákna) – len na ťuknutie ([NodesViewModel.loadOlder]). */
+    val older: OlderReplies = OlderReplies(),
 )
+
+/**
+ * Stránkovanie odpovedí: [offset] = koľko odpovedí vlákna appka už stiahla (od toho kyberia pokračuje),
+ * [more] = sú ďalšie, [webOnly] = bez tokenu session sa stránkovať nedá a ďalšie sú len na webe.
+ */
+data class OlderReplies(
+    val offset: Int = 0,
+    val more: Boolean = false,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    val webOnly: Boolean = false,
+) {
+    companion object {
+        /** Po prvej stránke nodu (aj po obnovení a po akcii – vtedy kyberia vráti znova prvú stránku). */
+        fun after(page: NodePage): OlderReplies {
+            val loaded = page.children.size
+            return OlderReplies(offset = loaded, more = NodeListing.hasOlder(loaded, loaded, page.descendantsTotal))
+        }
+    }
+}
 
 /** Úprava príspevku [target] – pôvodný text z jeho „conf“ stránky. */
 data class EditUiState(
@@ -123,7 +146,7 @@ class NodesViewModel(
                 // Kyberia videla načítanie – strážca session sa posunie. Do diagnostiky nie: „načítanie v appke“
                 // tam znamená /id/19/ a kontrola v pozadí by ju potom preskočila.
                 scheduler.touch()
-                NodeUiState(page = page)
+                NodeUiState(page = page, older = OlderReplies.after(page))
             } catch (e: SessionExpiredException) {
                 diagnostics.record(CheckEntry(System.currentTimeMillis(), CheckResult.EXPIRED, CheckTrigger.APP, e.detail))
                 auth.sessionEnded()
@@ -133,6 +156,52 @@ class NodesViewModel(
             }
             // Medzitým zatvorený node netreba držať.
             if (id in states) states[id] = result
+        }
+    }
+
+    /**
+     * Po akcii (odpoveď, K, úprava) kyberia vráti znova prvú stránku nodu – už načítané staršie odpovede ostanú pod ňou
+     * (bez duplicít) a stránkovanie pokračuje, kde bolo. Počet odpovedí vo vlákne sa mohol zmeniť (nová odpoveď).
+     */
+    private fun withFirstPage(before: NodeUiState, fresh: NodePage): Pair<NodePage, OlderReplies> {
+        val old = before.page ?: return fresh to OlderReplies.after(fresh)
+        val offset = maxOf(before.older.offset, fresh.children.size)
+        val more = fresh.descendantsTotal?.let { offset < it } ?: before.older.more
+        return NodeListing.merge(fresh, old) to OlderReplies(offset = offset, more = more, webOnly = before.older.webOnly)
+    }
+
+    /**
+     * Ďalšia stránka odpovedí – na ťuknutie, jedna požiadavka; pripojí sa pod doterajšie bez duplicít. Bez tokenu
+     * session ostane len web ([OlderReplies.webOnly]).
+     */
+    fun loadOlder(id: Long) {
+        val current = state(id)
+        val page = current.page ?: return
+        if (current.loading || current.sending || current.older.loading || !current.older.more || !auth.loggedIn.value) return
+        states[id] = current.copy(older = current.older.copy(loading = true, failed = false))
+        viewModelScope.launch {
+            val older = try {
+                repository.older(id, current.older.offset)
+            } catch (e: SessionExpiredException) {
+                if (id in states) states[id] = expired(e)
+                return@launch
+            } catch (e: IOException) {
+                if (id in states) states[id] = state(id).copy(older = state(id).older.copy(loading = false, failed = true))
+                return@launch
+            }
+            scheduler.touch()
+            val now = state(id)
+            // Medzitým obnovený či zatvorený node (iná prvá stránka) – staršiu stránku k nemu nelepiť.
+            if (id !in states || now.page !== page) return@launch
+            states[id] = if (older == null) {
+                now.copy(older = now.older.copy(loading = false, more = false, webOnly = true))
+            } else {
+                val merged = NodeListing.merge(page, older)
+                val added = merged.children.size - page.children.size
+                val offset = now.older.offset + older.children.size
+                val more = added > 0 && NodeListing.hasOlder(offset, older.children.size, page.descendantsTotal)
+                now.copy(page = merged, older = OlderReplies(offset = offset, more = more))
+            }
         }
     }
 
@@ -149,10 +218,12 @@ class NodesViewModel(
             val result = try {
                 val outcome = repository.reply(page, content, replyTo, noHtml, me = latest.flow.value?.page?.user?.userId, title = title)
                 scheduler.touch()
+                val (merged, older) = withFirstPage(state(id), outcome.page)
                 when (outcome) {
-                    is ReplyResult.Added -> NodeUiState(page = outcome.page, replySent = true, newReply = outcome.childId)
-                    is ReplyResult.Rejected -> NodeUiState(page = outcome.page, replyProblem = ReplyProblem.Rejected(outcome.message))
-                    is ReplyResult.Unconfirmed -> NodeUiState(page = outcome.page, replyProblem = ReplyProblem.Unconfirmed)
+                    is ReplyResult.Added -> NodeUiState(page = merged, older = older, replySent = true, newReply = outcome.childId)
+                    is ReplyResult.Rejected ->
+                        NodeUiState(page = merged, older = older, replyProblem = ReplyProblem.Rejected(outcome.message))
+                    is ReplyResult.Unconfirmed -> NodeUiState(page = merged, older = older, replyProblem = ReplyProblem.Unconfirmed)
                 }
             } catch (e: SessionExpiredException) {
                 expired(e)
@@ -181,8 +252,10 @@ class NodesViewModel(
                     is KResult.Removed -> kGiven.remove(target)
                     else -> Unit
                 }
+                val (merged, older) = withFirstPage(state(id), outcome.page)
                 state(id).copy(
-                    page = outcome.page,
+                    page = merged,
+                    older = older,
                     sending = false,
                     notice = when (outcome) {
                         is KResult.Given -> NodeNotice.KGiven
@@ -237,10 +310,12 @@ class NodesViewModel(
                 val outcome = repository.saveEdit(form, content, editedId = edit.target, shownId = id)
                 scheduler.touch()
                 val now = state(id)
+                val (merged, older) = outcome.page?.let { withFirstPage(now, it) } ?: (now.page to now.older)
                 when (outcome) {
-                    is EditResult.Saved -> now.copy(page = outcome.page ?: now.page, sending = false, edit = null, notice = NodeNotice.Edited)
+                    is EditResult.Saved -> now.copy(page = merged, older = older, sending = false, edit = null, notice = NodeNotice.Edited)
                     is EditResult.Rejected -> now.copy(
-                        page = outcome.page ?: now.page,
+                        page = merged,
+                        older = older,
                         sending = false,
                         edit = now.edit?.copy(problem = ReplyProblem.Rejected(outcome.message)),
                     )
