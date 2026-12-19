@@ -32,6 +32,8 @@
     <string name="node_error">Node sa nepodarilo načítať.</string>
     <string name="node_retry">Skúsiť znova</string>
     <string name="node_more_on_web">Staršie odpovede na webe</string>
+    <string name="node_older">Načítať staršie odpovede</string>
+    <string name="node_older_retry">Staršie odpovede sa nenačítali – skúsiť znova</string>
     <string name="node_image">🖼 Obrázok · %1$s</string>
     <string name="node_embed">▶ Video · %1$s</string>
     <string name="node_new">nové</string>

@@ -96,10 +96,15 @@ appka sťahuje stránky kyberie, parsuje ich (Jsoup) a zobrazuje dáta vlastným
   bajtov (`ImageType`), nikdy HTML, najviac 25 MB. Vlákno do 4 úrovní (`ThreadView.MAX_DEPTH`), hlbšie ako „↳ N ďalších odpovedí“ = otvorí sa
   node tej odpovede; názvy odpovedí sa ukazujú aj automatické („Re[2]: …“, dátum) – pomáhajú v orientácii (želanie
   používateľa). Jedna požiadavka na otvorenie, po nej žiadna `Presence`
-  (ručné kliknutie = skutočné „kde je“); kyberia stránkuje odpovede (`listing_amount`, predvolene 32 nodov vlákna) –
-  appka si pýta **64** (`NodeListing`): POST bez `event` = obyčajné zobrazenie (`display.inc`), `listing_amount` platí len
-  pre túto stránku, s `anticsrf` ako „Za N h“; bez tokenu GET. Stále jedna požiadavka. Po úspešnej akcii (odpoveď, K, úprava)
-  kyberia podľa zdrojákov presmeruje na GET, takže vrátená stránka má zrejme znova 32. Staršie zatiaľ na webe.
+  (ručné kliknutie = skutočné „kde je“); kyberia stránkuje odpovede (`listing_amount`, 32 **vrátane
+  vnorených**, od najnovšieho vlákna aj s podstromom – pri živej debate je na stránke len pár priamych odpovedí).
+  **Staršie odpovede** (`NodeListing`, `NodesViewModel.loadOlder`): tlačidlo „Načítať staršie odpovede“ stiahne ďalšiu
+  stránku len na ťuknutie (jedna požiadavka) a pripojí ju pod zoznam bez duplicít – POST bez `event` = obyčajné zobrazenie
+  (`display.inc`) s `anticsrf`, `listing_amount=32` napevno (stránky sadnú bez ohľadu na nastavenie používateľa) a
+  `get_children_offset` = koľko odpovedí appka už má. Ďalšie sú, kým je načítaných menej ako „total descendants::“
+  (`NodePage.descendantsTotal`; bez neho plná posledná stránka) a stránka priniesla niečo nové. Prvá stránka ide
+  rovnakým POST-om (bez tokenu GET a staršie len na webe). Po akcii (odpoveď, K, úprava) kyberia vráti prvú stránku
+  – už načítané staršie ostanú pod ňou (`NodeListing.merge`). Na webe je samotný node ikonou v hornej lište.
   `NodesViewModel` drží len nody zo zásobníka v `HomeScreen`.
 - **Odpovedanie** (`ReplyFormParser`, `NodeRepository.reply`, `Replies`): formulár `formular` s `textarea[name=node_content]`
   kyberia ukáže len s právom zápisu – inak appka odpovedať neponúkne. POST (multipart ako web) posiela **len** `anticsrf`,

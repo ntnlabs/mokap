@@ -38,6 +38,8 @@ data class NodePage(
     val children: List<NodeChild>,
     /** Počet priamych odpovedí na kyberii – na stránke ich býva menej (kyberia ich stránkuje). */
     val childrenTotal: Int?,
+    /** Všetky odpovede vo vlákne vrátane vnorených („total descendants::“) – podľa nich sa stránkuje. */
+    val descendantsTotal: Int? = null,
     /** Formulár na odpoveď; null = bez práva zápisu (alebo ho kyberia neukázala). */
     val replyForm: ReplyForm? = null,
     /** Kam poslať K pre tento node; null = kyberia ho tu neponúka (alebo si ho už dal – [kGiven]). */
@@ -60,6 +62,7 @@ object NodeParser {
     private val K = Regex("""(\d+)\s*K""", RegexOption.IGNORE_CASE)
     private val LEADING_NUMBER = Regex("""^\s*(\d+)""")
     private val TOTAL_CHILDREN = Regex("""total children::\s*(\d+)""")
+    private val TOTAL_DESCENDANTS = Regex("""total descendants::\s*(\d+)""")
 
     fun parse(document: Document, nodeId: Long): NodePage {
         val owner = document.select("tr#sidebar_owner")
@@ -80,6 +83,7 @@ object NodeParser {
             content = document.selectFirst("div#topic")?.let { ContentParser.parse(it) }.orEmpty(),
             children = document.select("li.lvl").mapNotNull(::child),
             childrenTotal = info?.text()?.let { TOTAL_CHILDREN.find(it) }?.groupValues?.get(1)?.toIntOrNull(),
+            descendantsTotal = info?.text()?.let { TOTAL_DESCENDANTS.find(it) }?.groupValues?.get(1)?.toIntOrNull(),
             replyForm = ReplyFormParser.parse(document),
             kNode = NodeActionsParser.kNode(document),
             kGiven = NodeActionsParser.kGiven(document),
